@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Masoud"
+            }
+        ],
+        "Description": "Live Matrix movie CRT digital rain wallpaper & lock screen",
+        "Description[fa]": "تصویر زمینه و لاک‌اسکرین زنده مانیتور فیلم ماتریکس",
+        "EnabledByDefault": true,
+        "Icon": "utilities-terminal",
+        "Id": "org.masoud.matrixrain",
+        "License": "GPL-2.0-or-later",
+        "Name": "Matrix Digital Rain",
+        "Name[fa]": "بارش دیجیتال ماتریکس"
+    }
+}
