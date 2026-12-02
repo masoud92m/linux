@@ -25,13 +25,13 @@ Replaces the Iran flag emoji with the Lion and Sun version across the system, br
 
 - **Install (user-level):**
   ```bash
-  cd iran-lionsun-flag && chmod +x install.sh
+  cd iran-lionsun-flag && chmod +x install.sh uninstall.sh
   ./install.sh
   ```
   *(For system-wide install + `pacman.conf` `NoExtract` rule: `./install.sh --system`)*
 - **Uninstall:**
   ```bash
-  ./install.sh --uninstall
+  ./uninstall.sh
   ```
 
 ---

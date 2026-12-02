@@ -15,7 +15,6 @@ CONF_DEST_DIR="$CONFIG_DIR/fontconfig/conf.d"
 CONF_DEST="$CONF_DEST_DIR/99-iran-lionsun-flag.conf"
 
 SYSTEM_WIDE=false
-UNINSTALL=false
 
 usage() {
     cat <<EOF
@@ -26,7 +25,6 @@ Installs the Lion and Sun Iran flag emoji override for Manjaro/Arch Linux.
 Options:
   --system      Also install to /usr/share/fonts/noto/NotoColorEmoji.ttf and
                 add NoExtract to /etc/pacman.conf (requires sudo).
-  --uninstall   Remove user-level font, fontconfig rule, and Firefox overrides.
   -h, --help    Show this help message.
 EOF
 }
@@ -34,14 +32,12 @@ EOF
 for arg in "$@"; do
     case "$arg" in
         --system)    SYSTEM_WIDE=true ;;
-        --uninstall) UNINSTALL=true ;;
         -h|--help)   usage; exit 0 ;;
         *)           echo "Unknown option: $arg" >&2; usage; exit 1 ;;
     esac
 done
 
 configure_firefox() {
-    local action="$1"
     local pref_line='user_pref("font.name-list.emoji", "Noto Color Emoji");'
     local firefox_roots=(
         "$HOME/.mozilla/firefox"
@@ -53,18 +49,12 @@ configure_firefox() {
         while IFS= read -r -d '' prof; do
             [ -f "$prof/prefs.js" ] || [ -f "$prof/times.json" ] || continue
             local user_js="$prof/user.js"
-            if [ "$action" = "install" ]; then
-                if [ -f "$user_js" ] && grep -q 'font\.name-list\.emoji' "$user_js"; then
-                    sed -i 's|^user_pref("font\.name-list\.emoji",.*);$|'"$pref_line"'|' "$user_js"
-                else
-                    printf '%s\n' "$pref_line" >> "$user_js"
-                fi
-                echo "Configured Firefox profile: $prof"
-            elif [ "$action" = "uninstall" ] && [ -f "$user_js" ]; then
-                sed -i '/font\.name-list\.emoji/d' "$user_js"
-                [ -s "$user_js" ] || rm -f "$user_js"
-                echo "Cleaned Firefox profile: $prof"
+            if [ -f "$user_js" ] && grep -q 'font\.name-list\.emoji' "$user_js"; then
+                sed -i 's|^user_pref("font\.name-list\.emoji",.*);$|'"$pref_line"'|' "$user_js"
+            else
+                printf '%s\n' "$pref_line" >> "$user_js"
             fi
+            echo "Configured Firefox profile: $prof"
         done < <(find "$root" -mindepth 1 -maxdepth 1 -type d -print0)
     done
 }
@@ -74,15 +64,6 @@ refresh_font_cache() {
         fc-cache -f "$FONT_DEST_DIR" 2>/dev/null || fc-cache -f
     fi
 }
-
-if [ "$UNINSTALL" = true ]; then
-    rm -f "$FONT_DEST" "$CONF_DEST"
-    configure_firefox "uninstall"
-    refresh_font_cache
-    echo "Uninstalled user-level Lion and Sun flag override."
-    echo "If you previously used --system, reinstall 'noto-fonts-emoji' and remove NoExtract from /etc/pacman.conf."
-    exit 0
-fi
 
 if [ ! -f "$FONT_SRC" ] || [ ! -f "$CONF_SRC" ]; then
     echo "Error: Missing NotoColorEmoji.ttf or 99-iran-lionsun-flag.conf in $SCRIPT_DIR" >&2
@@ -95,7 +76,7 @@ install -m 0644 "$CONF_SRC" "$CONF_DEST"
 echo "Installed font to: $FONT_DEST"
 echo "Installed fontconfig rule to: $CONF_DEST"
 
-configure_firefox "install"
+configure_firefox
 refresh_font_cache
 
 if [ "$SYSTEM_WIDE" = true ]; then
