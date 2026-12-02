@@ -1,66 +1,66 @@
 # Linux Scripts & Customizations (Manjaro / KDE Plasma 6)
 
-مجموعه اسکریپت‌ها و شخصی‌سازی‌های لینوکس، مرتب‌شده به ترتیب:
+A collection of personal Linux scripts and desktop customizations, ordered below:
 
 ---
 
-## 1. `agy-acc` — مدیریت اکانت‌های Antigravity
-ابزار ترمینالی (TUI + Fish function) برای ذخیره و سوییچ سریع بین چند اکانت Antigravity.
+## 1. `agy-acc` — Antigravity Account Manager
+Fish shell function + terminal UI (TUI) for backing up and switching between multiple Antigravity accounts.
 
-- **نصب:**
+- **Install:**
   ```bash
   cd agy-acc && chmod +x install.sh uninstall.sh
   ./install.sh
   ```
-- **استفاده:** در ترمینال Fish دستور `agy-acc` را اجرا کنید.
-- **حذف:**
+- **Usage:** Run `agy-acc` in Fish shell.
+- **Uninstall:**
   ```bash
   ./uninstall.sh
   ```
 
 ---
 
-## 2. `iran-lionsun-flag` — ایموجی پرچم شیر و خورشید
-جایگزینی ایموجی پرچم ایران با نسخه شیر و خورشید در سیستم، مرورگرها (Firefox / Brave) و تلگرام.
+## 2. `iran-lionsun-flag` — Lion and Sun Iran Flag Emoji
+Replaces the Iran flag emoji with the Lion and Sun version across the system, browsers (Firefox / Brave), and Telegram.
 
-- **نصب (کاربر جاری):**
+- **Install (user-level):**
   ```bash
   cd iran-lionsun-flag && chmod +x install.sh
   ./install.sh
   ```
-  *(برای نصب سیستمی به همراه قفل آپدیت پکمن: `./install.sh --system`)*
-- **حذف:**
+  *(For system-wide install + `pacman.conf` `NoExtract` rule: `./install.sh --system`)*
+- **Uninstall:**
   ```bash
   ./install.sh --uninstall
   ```
 
 ---
 
-## 3. `plasma-matrix-lockscreen` — لاک‌اسکرین زنده ماتریکس
-تبدیل صفحه قفل KDE Plasma 6 به مانیتور CRT زنده فیلم ماتریکس (شیدر GPU)؛ در حالت قفل فقط ماتریکس خالص نمایش داده می‌شود و با حرکت ماوس یا زدن کلید، فرم لاگین ظاهر می‌شود.
+## 3. `plasma-matrix-lockscreen` — Live Matrix CRT Lock Screen
+Turns the KDE Plasma 6 lock screen into a live GPU-rendered Matrix CRT monitor. Shows pure digital rain on lock (`Super + L`) and reveals the login prompt only on mouse movement or key press.
 
-- **نصب:**
+- **Install:**
   ```bash
   cd plasma-matrix-lockscreen && chmod +x install.sh uninstall.sh
   ./install.sh
   ```
-- **تنظیمات ظاهر:** `kcmshell6 kcm_screenlocker`
-- **حذف و بازگردانی:**
+- **Customize appearance:** `kcmshell6 kcm_screenlocker`
+- **Uninstall & restore:**
   ```bash
   ./uninstall.sh
   ```
 
 ---
 
-## 4. `plasma-vertical-osd` — نمایشگر عمودی صدا و نور (OSD)
-تغییر OSD پیش‌فرض KDE Plasma 6 به حالت عمودی و جمع‌وجور در گوشه بالا-راست مانیتور اصلی.
+## 4. `plasma-vertical-osd` — Vertical Volume & Brightness OSD
+Replaces the default KDE Plasma 6 OSD with a compact vertical overlay in the top-right corner of the primary monitor.
 
-- **نصب:**
+- **Install:**
   ```bash
   cd plasma-vertical-osd && chmod +x install.sh uninstall.sh
   ./install.sh
   ```
-- **حذف و بازگردانی:**
+- **Uninstall & restore:**
   ```bash
   ./uninstall.sh
   ```
