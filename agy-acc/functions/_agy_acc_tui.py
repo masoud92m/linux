@@ -307,6 +307,27 @@ def do_switch(target_name: str) -> tuple[bool, str]:
     return True, f"Switched to '{target_name}' (previous account backed up). Open Antigravity now."
 
 
+def export_accounts_to_desktop(selected_backups: list[dict]) -> tuple[bool, str]:
+    if not selected_backups:
+        return False, "No accounts selected to back up."
+
+    DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
+    zip_name = f"agy-accounts-backup-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
+    zip_path = DESKTOP_DIR / zip_name
+
+    allowed_files = ("meta.json", "token", "credential-user-scope")
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for item in selected_backups:
+            acc_dir = item["path"]
+            for fname in allowed_files:
+                fpath = acc_dir / fname
+                if fpath.is_file():
+                    zf.write(fpath, arcname=f"{item['name']}/{fname}")
+
+    os.chmod(zip_path, 0o600)
+    return True, f"Backed up {len(selected_backups)} account(s) to ~/Desktop/{zip_name}."
+
+
 def export_all_to_desktop() -> tuple[bool, str]:
     username, _, tok_present = get_current_account()
     if username and tok_present:
@@ -315,22 +336,7 @@ def export_all_to_desktop() -> tuple[bool, str]:
     backups = list_backups()
     if not backups:
         return False, "No accounts to back up."
-
-    DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
-    zip_name = f"agy-accounts-backup-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
-    zip_path = DESKTOP_DIR / zip_name
-
-    allowed_files = ("meta.json", "token", "credential-user-scope")
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for item in backups:
-            acc_dir = item["path"]
-            for fname in allowed_files:
-                fpath = acc_dir / fname
-                if fpath.is_file():
-                    zf.write(fpath, arcname=f"{item['name']}/{fname}")
-
-    os.chmod(zip_path, 0o600)
-    return True, f"Backed up {len(backups)} account(s) to ~/Desktop/{zip_name}."
+    return export_accounts_to_desktop(backups)
 
 
 def list_desktop_zips() -> list[Path]:
@@ -496,6 +502,96 @@ def draw_input_modal(stdscr, title: str, prompt: str, initial: str = "") -> str 
                 buf.append(chr(ch))
     finally:
         curses.curs_set(0)
+
+
+def draw_backup_picker_modal(stdscr, backups: list[dict], active_username: str) -> list[dict] | None:
+    h, w = stdscr.getmaxyx()
+    mw = min(max(68, w - 8), max(36, w - 4))
+    max_visible = min(len(backups), max(3, h - 10))
+    mh = max_visible + 6
+    my = max(0, (h - mh) // 2)
+    mx = max(0, (w - mw) // 2)
+
+    win = curses.newwin(mh, mw, my, mx)
+    win.keypad(True)
+    checked = [True] * len(backups)
+    idx = 0
+    warn_msg = ""
+
+    while True:
+        win.erase()
+        win.box()
+        safe_addstr(win, 0, 2, " Backup Accounts to Desktop Zip ", curses.A_BOLD | curses.color_pair(1))
+        sel_count = sum(1 for c in checked if c)
+        if warn_msg:
+            safe_addstr(win, 1, 2, warn_msg[: mw - 4], curses.color_pair(3) | curses.A_BOLD)
+        else:
+            subtitle = f"Select accounts to include ({sel_count}/{len(backups)} selected):"
+            safe_addstr(win, 1, 2, subtitle[: mw - 4], curses.color_pair(5))
+
+        scroll = 0
+        if idx >= max_visible:
+            scroll = idx - max_visible + 1
+        for row_i, item in enumerate(backups[scroll : scroll + max_visible]):
+            actual = scroll + row_i
+            is_sel = actual == idx
+            is_chk = checked[actual]
+            is_active = bool(active_username and item["username"] == active_username)
+            mark = "[x]" if is_chk else "[ ]"
+            pointer = ">" if is_sel else " "
+            email_extra = f" [{item['username']}]" if item["username"] and item["username"] != item["name"] else ""
+            active_tag = " [ACTIVE]" if is_active else ""
+            saved_short = item["saved_at"][:16].replace("T", " ") if item["saved_at"] else ""
+            label = f" {pointer} {mark} {actual + 1:>2}) {item['name']}{email_extra}{active_tag}"
+            if saved_short and mw >= 56:
+                meta_str = f"({saved_short})"
+                pad_w = max(20, mw - len(meta_str) - 5)
+                if len(label) > pad_w:
+                    label = label[: pad_w - 1] + "~"
+                line = f"{label:<{pad_w}} {meta_str}"
+            else:
+                line = label
+
+            if is_sel:
+                col = curses.color_pair(2) if is_chk else curses.color_pair(1)
+                attr = curses.A_REVERSE | curses.A_BOLD | col
+            elif is_chk:
+                attr = (curses.A_BOLD | curses.color_pair(2)) if is_active else curses.color_pair(5)
+            else:
+                attr = curses.A_DIM | curses.color_pair(5)
+            safe_addstr(win, 3 + row_i, 2, line, attr)
+
+        safe_addstr(
+            win,
+            mh - 2,
+            2,
+            "Space: Toggle   a: All/None   Up/Down: Move   Enter: Backup   Esc: Cancel",
+            curses.color_pair(5),
+        )
+        win.refresh()
+
+        ch = win.getch()
+        if ch in (27, ord("q"), ord("Q")):
+            return None
+        elif ch in (curses.KEY_UP, ord("k")):
+            idx = (idx - 1) % len(backups)
+            warn_msg = ""
+        elif ch in (curses.KEY_DOWN, ord("j")):
+            idx = (idx + 1) % len(backups)
+            warn_msg = ""
+        elif ch in (ord(" "), ord("x"), ord("X")):
+            checked[idx] = not checked[idx]
+            warn_msg = ""
+        elif ch in (ord("a"), ord("A")):
+            target_state = not all(checked)
+            checked = [target_state] * len(backups)
+            warn_msg = ""
+        elif ch in (10, 13, curses.KEY_ENTER):
+            chosen = [backups[i] for i, c in enumerate(checked) if c]
+            if not chosen:
+                warn_msg = "Select at least one account (Space to toggle, Esc to cancel)."
+            else:
+                return chosen
 
 
 def draw_zip_picker_modal(stdscr, zip_files: list[Path]) -> Path | None:
@@ -721,8 +817,16 @@ def run_tui(stdscr) -> str | None:
                     status_ok = ok
 
             elif chosen_action == "Backup":
-                ok, status_msg = export_all_to_desktop()
-                status_ok = ok
+                if username and tok_present:
+                    backup_current()
+                backups = list_backups()
+                if not backups:
+                    status_msg, status_ok = "No accounts to back up.", False
+                    continue
+                picked_accounts = draw_backup_picker_modal(stdscr, backups, username)
+                if picked_accounts is not None:
+                    ok, status_msg = export_accounts_to_desktop(picked_accounts)
+                    status_ok = ok
 
             elif chosen_action == "Restore":
                 zips = list_desktop_zips()
