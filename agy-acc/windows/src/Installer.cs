@@ -97,7 +97,7 @@ namespace AntigravityAccountInstaller
                 if (!File.Exists(psExe))
                     psExe = "powershell.exe";
 
-                string psArgs = string.Format("-NoLogo -NoExit -ExecutionPolicy Bypass -File \"{0}\"", ps1Dest);
+                string psArgs = string.Format("-NoLogo -ExecutionPolicy Bypass -File \"{0}\"", ps1Dest);
                 string userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
                 string desktopShortcut = Path.Combine(desktopDir, "agy-acc.lnk");

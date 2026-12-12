@@ -22,7 +22,7 @@ DESKTOP_FILE = Path.home() / ".local" / "share" / "applications" / "antigravity.
 DESKTOP_DIR = Path.home() / "Desktop"
 APP_BIN = Path.home() / ".Antigravity-x64" / "antigravity"
 
-ACTIONS = ["Switch", "New Account", "Backup", "Restore", "Rename", "Delete", "Quit"]
+ACTIONS = ["Switch", "New Account", "Rename", "Delete", "Backup", "Restore", "Quit"]
 
 
 def ensure_backup_root() -> None:
@@ -514,7 +514,7 @@ def draw_backup_picker_modal(stdscr, backups: list[dict], active_username: str) 
 
     win = curses.newwin(mh, mw, my, mx)
     win.keypad(True)
-    checked = [True] * len(backups)
+    checked = [False] * len(backups)
     idx = 0
     warn_msg = ""
 
@@ -705,41 +705,51 @@ def run_tui(stdscr) -> str | None:
                 safe_addstr(stdscr, 5, ax, f"[{label}]", attr)
                 ax += len(label) + 3
 
-        # Backup List (Up / Down)
+        # Backup List (Up / Down) — hidden when focused on Backup or Restore
+        current_action = ACTIONS[action_idx] if 0 <= action_idx < len(ACTIONS) else ""
+        hide_accounts = current_action in ("Backup", "Restore")
         list_top = 7
-        safe_addstr(stdscr, list_top, 2, f"Backup Accounts ({len(backups)}):", curses.A_BOLD | curses.color_pair(1))
-        list_start_y = list_top + 1
-        max_rows = max(1, h - list_start_y - 4)
-
-        if not backups:
-            safe_addstr(stdscr, list_start_y + 1, 4, "(No backup accounts yet. Select 'New Account' to save current and add a new one.)", curses.color_pair(4))
+        if hide_accounts:
+            hint = (
+                "Press Enter to select accounts to export to a Desktop zip."
+                if current_action == "Backup"
+                else "Press Enter to choose a Desktop backup zip to restore."
+            )
+            safe_addstr(stdscr, list_top, 2, hint, curses.color_pair(5))
         else:
-            scroll_offset = 0
-            if selected_idx >= max_rows:
-                scroll_offset = selected_idx - max_rows + 1
-            visible = backups[scroll_offset : scroll_offset + max_rows]
+            safe_addstr(stdscr, list_top, 2, f"Backup Accounts ({len(backups)}):", curses.A_BOLD | curses.color_pair(1))
+            list_start_y = list_top + 1
+            max_rows = max(1, h - list_start_y - 4)
 
-            for row_i, item in enumerate(visible):
-                actual_idx = scroll_offset + row_i
-                y = list_start_y + row_i
-                is_sel = actual_idx == selected_idx
-                is_active = bool(username and item["username"] == username)
-                marker = "*" if is_active else " "
-                pointer = ">" if is_sel else " "
-                saved_short = item["saved_at"][:16].replace("T", " ") if item["saved_at"] else ""
-                email_extra = f" [{item['username']}]" if item["username"] and item["username"] != item["name"] else ""
-                active_tag = " [ACTIVE]" if is_active else ""
-                line = f" {pointer} {marker} {actual_idx + 1:>2}) {item['name']}{email_extra}{active_tag}"
-                if saved_short:
-                    line = f"{line:<54} ({saved_short})"
+            if not backups:
+                safe_addstr(stdscr, list_start_y + 1, 4, "(No backup accounts yet. Select 'New Account' to save current and add a new one.)", curses.color_pair(4))
+            else:
+                scroll_offset = 0
+                if selected_idx >= max_rows:
+                    scroll_offset = selected_idx - max_rows + 1
+                visible = backups[scroll_offset : scroll_offset + max_rows]
 
-                if is_sel:
-                    attr = curses.A_REVERSE | curses.A_BOLD | (curses.color_pair(2) if is_active else curses.color_pair(1))
-                elif is_active:
-                    attr = curses.A_BOLD | curses.color_pair(2)
-                else:
-                    attr = curses.color_pair(5)
-                safe_addstr(stdscr, y, 2, line, attr)
+                for row_i, item in enumerate(visible):
+                    actual_idx = scroll_offset + row_i
+                    y = list_start_y + row_i
+                    is_sel = actual_idx == selected_idx
+                    is_active = bool(username and item["username"] == username)
+                    marker = "*" if is_active else " "
+                    pointer = ">" if is_sel else " "
+                    saved_short = item["saved_at"][:16].replace("T", " ") if item["saved_at"] else ""
+                    email_extra = f" [{item['username']}]" if item["username"] and item["username"] != item["name"] else ""
+                    active_tag = " [ACTIVE]" if is_active else ""
+                    line = f" {pointer} {marker} {actual_idx + 1:>2}) {item['name']}{email_extra}{active_tag}"
+                    if saved_short:
+                        line = f"{line:<54} ({saved_short})"
+
+                    if is_sel:
+                        attr = curses.A_REVERSE | curses.A_BOLD | (curses.color_pair(2) if is_active else curses.color_pair(1))
+                    elif is_active:
+                        attr = curses.A_BOLD | curses.color_pair(2)
+                    else:
+                        attr = curses.color_pair(5)
+                    safe_addstr(stdscr, y, 2, line, attr)
 
         # Footer & Status
         safe_addstr(stdscr, h - 3, 2, "-" * max(10, w - 4), curses.color_pair(5))

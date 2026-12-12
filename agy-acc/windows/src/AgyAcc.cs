@@ -1287,7 +1287,7 @@ namespace AntigravityAccountManager
     {
         private static readonly string[] Actions = new string[]
         {
-            "Switch", "New Account", "Backup", "Restore", "Rename", "Delete", "Quit"
+            "Switch", "New Account", "Rename", "Delete", "Backup", "Restore", "Quit"
         };
 
         public static string Run()
@@ -1624,61 +1624,74 @@ namespace AntigravityAccountManager
                 }
             }
 
-            int listTop = 7;
-            screen.Write(listTop, 2, string.Format("Backup Accounts ({0}):", backups.Count), ConsoleColor.Cyan, bg);
-            int listStartY = listTop + 1;
-            int maxRows = Math.Max(1, h - listStartY - 4);
+            string currentAction = (actionIdx >= 0 && actionIdx < Actions.Length) ? Actions[actionIdx] : "";
+            bool hideAccounts = (currentAction == "Backup" || currentAction == "Restore");
 
-            if (backups.Count == 0)
+            int listTop = 7;
+            if (hideAccounts)
             {
-                screen.Write(listStartY + 1, 4, "(No backup accounts yet. Select 'New Account' to save current and add a new one.)", ConsoleColor.Yellow, bg);
+                string hint = currentAction == "Backup"
+                    ? "Press Enter to select accounts to export to a Desktop zip."
+                    : "Press Enter to choose a Desktop backup zip to restore.";
+                screen.Write(listTop, 2, hint, ConsoleColor.Gray, bg);
             }
             else
             {
-                int scroll = 0;
-                if (selectedIdx >= maxRows)
-                    scroll = selectedIdx - maxRows + 1;
+                screen.Write(listTop, 2, string.Format("Backup Accounts ({0}):", backups.Count), ConsoleColor.Cyan, bg);
+                int listStartY = listTop + 1;
+                int maxRows = Math.Max(1, h - listStartY - 4);
 
-                int visibleCount = Math.Min(maxRows, backups.Count - scroll);
-                for (int row = 0; row < visibleCount; row++)
+                if (backups.Count == 0)
                 {
-                    int actualIdx = scroll + row;
-                    int y = listStartY + row;
-                    BackupItem item = backups[actualIdx];
-                    bool isSel = actualIdx == selectedIdx;
-                    bool isActive = !string.IsNullOrEmpty(username) && string.Equals(item.Username, username, StringComparison.Ordinal);
+                    screen.Write(listStartY + 1, 4, "(No backup accounts yet. Select 'New Account' to save current and add a new one.)", ConsoleColor.Yellow, bg);
+                }
+                else
+                {
+                    int scroll = 0;
+                    if (selectedIdx >= maxRows)
+                        scroll = selectedIdx - maxRows + 1;
 
-                    string marker = isActive ? "*" : " ";
-                    string pointer = isSel ? ">" : " ";
-                    string savedShort = "";
-                    if (!string.IsNullOrEmpty(item.SavedAt))
+                    int visibleCount = Math.Min(maxRows, backups.Count - scroll);
+                    for (int row = 0; row < visibleCount; row++)
                     {
-                        savedShort = item.SavedAt.Length >= 16 ? item.SavedAt.Substring(0, 16).Replace('T', ' ') : item.SavedAt;
-                    }
-                    string emailExtra = (!string.IsNullOrEmpty(item.Username) && !string.Equals(item.Username, item.Name, StringComparison.OrdinalIgnoreCase))
-                        ? " [" + item.Username + "]"
-                        : "";
-                    string activeTag = isActive ? " [ACTIVE]" : "";
-                    string line = string.Format(" {0} {1} {2,2}) {3}{4}{5}", pointer, marker, actualIdx + 1, item.Name, emailExtra, activeTag);
-                    if (!string.IsNullOrEmpty(savedShort))
-                    {
-                        if (line.Length < 54)
-                            line = line.PadRight(54);
-                        line = line + " (" + savedShort + ")";
-                    }
+                        int actualIdx = scroll + row;
+                        int y = listStartY + row;
+                        BackupItem item = backups[actualIdx];
+                        bool isSel = actualIdx == selectedIdx;
+                        bool isActive = !string.IsNullOrEmpty(username) && string.Equals(item.Username, username, StringComparison.Ordinal);
 
-                    if (isSel)
-                    {
-                        ConsoleColor selBg = isActive ? ConsoleColor.Green : ConsoleColor.Cyan;
-                        screen.Write(y, 2, line, ConsoleColor.Black, selBg);
-                    }
-                    else if (isActive)
-                    {
-                        screen.Write(y, 2, line, ConsoleColor.Green, bg);
-                    }
-                    else
-                    {
-                        screen.Write(y, 2, line, ConsoleColor.White, bg);
+                        string marker = isActive ? "*" : " ";
+                        string pointer = isSel ? ">" : " ";
+                        string savedShort = "";
+                        if (!string.IsNullOrEmpty(item.SavedAt))
+                        {
+                            savedShort = item.SavedAt.Length >= 16 ? item.SavedAt.Substring(0, 16).Replace('T', ' ') : item.SavedAt;
+                        }
+                        string emailExtra = (!string.IsNullOrEmpty(item.Username) && !string.Equals(item.Username, item.Name, StringComparison.OrdinalIgnoreCase))
+                            ? " [" + item.Username + "]"
+                            : "";
+                        string activeTag = isActive ? " [ACTIVE]" : "";
+                        string line = string.Format(" {0} {1} {2,2}) {3}{4}{5}", pointer, marker, actualIdx + 1, item.Name, emailExtra, activeTag);
+                        if (!string.IsNullOrEmpty(savedShort))
+                        {
+                            if (line.Length < 54)
+                                line = line.PadRight(54);
+                            line = line + " (" + savedShort + ")";
+                        }
+
+                        if (isSel)
+                        {
+                            ConsoleColor selBg = isActive ? ConsoleColor.Green : ConsoleColor.Cyan;
+                            screen.Write(y, 2, line, ConsoleColor.Black, selBg);
+                        }
+                        else if (isActive)
+                        {
+                            screen.Write(y, 2, line, ConsoleColor.Green, bg);
+                        }
+                        else
+                        {
+                            screen.Write(y, 2, line, ConsoleColor.White, bg);
+                        }
                     }
                 }
             }
@@ -1795,8 +1808,6 @@ namespace AntigravityAccountManager
             string activeUsername)
         {
             bool[] isChecked = new bool[backups.Count];
-            for (int i = 0; i < isChecked.Length; i++)
-                isChecked[i] = true;
 
             int idx = 0;
             string warnMsg = null;
