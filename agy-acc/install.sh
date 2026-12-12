@@ -16,10 +16,18 @@ if ! command -v fish >/dev/null 2>&1; then
     exit 1
 fi
 
-if ! command -v python3 >/dev/null 2>&1; then
+PY_CMD=""
+for cand in python3 python3.14 python3.13 python3.12 python3.11 python3.10; do
+    if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+        PY_CMD="$cand"
+        break
+    fi
+done
+
+if [ -z "$PY_CMD" ]; then
     missing_pkgs+=("python")
-elif ! python3 -c "import curses" >/dev/null 2>&1; then
-    echo "Error: Python 'curses' module is not available."
+elif ! "$PY_CMD" -c "import curses" >/dev/null 2>&1; then
+    echo "Error: Python 'curses' module is not available for $PY_CMD."
     exit 1
 fi
 
@@ -57,7 +65,7 @@ install -m 644 "$SCRIPT_DIR/completions/agy-acc.fish" "$COMP_DIR/agy-acc.fish"
 
 # 3. Verify syntax
 fish -n "$FUNC_DIR/agy-acc.fish" "$COMP_DIR/agy-acc.fish"
-python3 -m py_compile "$FUNC_DIR/_agy_acc_tui.py"
+"$PY_CMD" -m py_compile "$FUNC_DIR/_agy_acc_tui.py"
 
 echo ""
 echo "Installed successfully!"

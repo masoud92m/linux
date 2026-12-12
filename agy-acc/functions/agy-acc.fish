@@ -174,7 +174,18 @@ function agy-acc --description 'Manage and switch Antigravity accounts (status, 
 
     switch $cmd
         case tui ui
-            python3 "$HOME/.config/fish/functions/_agy_acc_tui.py"
+            set -l py_cmd ""
+            for cand in python3 python3.14 python3.13 python3.12 python3.11 python3.10
+                if type -q $cand; and $cand -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null
+                    set py_cmd $cand
+                    break
+                end
+            end
+            if test -z "$py_cmd"
+                echo "Error: Python 3.10+ is required for agy-acc TUI."
+                return 1
+            end
+            $py_cmd "$HOME/.config/fish/functions/_agy_acc_tui.py"
             return $status
 
         case status ls list
