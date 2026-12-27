@@ -123,24 +123,54 @@ RUST_LOG = "info"
 // 2. Startup Service Generator (`systemd` system & `--user`, `openrc`, `launchd`)
 // ============================================================================
 
+fn lookup_user_home(user: &str) -> Option<PathBuf> {
+    if let Ok(cuser) = std::ffi::CString::new(user) {
+        unsafe {
+            let pw = libc::getpwnam(cuser.as_ptr());
+            if !pw.is_null() && !(*pw).pw_dir.is_null() {
+                let s = std::ffi::CStr::from_ptr((*pw).pw_dir)
+                    .to_string_lossy()
+                    .into_owned();
+                if !s.is_empty() {
+                    return Some(PathBuf::from(s));
+                }
+            }
+        }
+    }
+    None
+}
+
 pub fn setup_startup(
     platform: Option<&str>,
     target_user: Option<&str>,
     home_override: Option<&str>,
     user_mode: bool,
-    paths: &PmPaths,
+    _paths: &PmPaths,
 ) -> Result<String, String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
     let user = target_user
         .map(String::from)
-        .or_else(|| env::var("SUDO_USER").ok())
-        .or_else(|| env::var("USER").ok())
+        .or_else(|| env::var("SUDO_USER").ok().filter(|s| !s.is_empty()))
+        .or_else(|| env::var("USER").ok().filter(|s| !s.is_empty()))
         .unwrap_or_else(|| "root".to_string());
     let home_dir = home_override
         .map(PathBuf::from)
-        .or_else(|| env::var("HOME").ok().map(PathBuf::from))
-        .unwrap_or_else(|| PathBuf::from(format!("/home/{user}")));
-    let pm_home = paths.home.display();
+        .or_else(|| lookup_user_home(&user))
+        .or_else(|| {
+            if user == "root" {
+                Some(PathBuf::from("/root"))
+            } else {
+                Some(PathBuf::from(format!("/home/{user}")))
+            }
+        })
+        .unwrap();
+    let pm_home_buf = env::var("PM3_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .or_else(|| env::var("PM2_HOME").ok().filter(|s| !s.is_empty()))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home_dir.join(".pm2"));
+    let pm_home = pm_home_buf.display();
 
     let detected = platform
         .map(str::to_ascii_lowercase)
@@ -267,6 +297,7 @@ Type=forking
 User={user}
 LimitNOFILE=infinity
 LimitNPROC=infinity
+LimitCORE=infinity
 Environment=PATH={path_env}
 Environment=HOME={home}
 Environment=PM2_HOME={pm_home}
