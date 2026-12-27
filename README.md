@@ -70,11 +70,12 @@ Replaces the default KDE Plasma 6 OSD with a compact vertical overlay in the top
 ## 5. `pm3` — Ultra-Fast PM2-Compatible Process Manager (Rust)
 Single-binary, zero-dependency, 100% PM2-compatible process supervisor written in Rust (~1.1 MB binary, ~3 MB RAM, 0% idle CPU via `poll` + `SIGCHLD` + `inotify`). Natively recognizes `~/.pm2/dump.pm2`, `dump.pm2.bak`, `logs/*`, `pids/*`, `module_conf.json`, and `ecosystem.config.js/.json/.yml/.toml` without requiring Node.js.
 
-- **Install:**
+- **Install / Switch between PM2 & PM3 (Interactive Menu):**
   ```bash
-  cd pm3 && ./install.sh
+  cd pm3 && sudo ./install.sh
   ```
-- **Usage:** Run `pm3 ls`, `pm3 start ...`, `pm3 monit`, or `pm3 takeover`.
+  *(Shows live PM2/PM3 status, 1-click migration from PM2 to PM3 without deleting PM2, and 1-click rollback back to PM2.)*
+- **Usage:** Run `pm3 ls`, `pm3 start ...`, `pm3 monit`, or `pm3 logs`.
 - **Uninstall:**
   ```bash
   ./uninstall.sh

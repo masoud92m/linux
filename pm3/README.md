@@ -39,11 +39,15 @@ PM3 operates directly on `$PM2_HOME` (`~/.pm2` by default, or `$PM3_HOME` if you
 
 ## Quick Start
 
-### 1. Seamless Migration from Running PM2
+### 1. One-Command Interactive Switcher (`sudo ./install.sh`)
+Run the interactive installer to view live PM2/PM3 status, migrate all running PM2 services + boot `systemd` startup to PM3 in one click (without uninstalling PM2!), or switch back to PM2 anytime:
 ```bash
-# Resurrect everything from ~/.pm2/dump.pm2 (and optionally stop Node PM2 daemon):
-pm3 takeover --kill-pm2
+sudo ./install.sh
 ```
+Menu options:
+1. **Install & Switch to PM3** — installs `/usr/local/bin/pm3`, saves `pm2`, backs up & disables `pm2-<user>.service`, enables `pm3-<user>.service`, and resurrects all `~/.pm2/dump.pm2` services under PM3.
+2. **Rollback & Switch to PM2** — saves `pm3`, disables `pm3-<user>.service`, restores `pm2-<user>.service`, and resurrects all services back under PM2.
+3. **Exit**
 
 ### 2. Everyday Commands (100% PM2 Muscle-Memory)
 ```bash
