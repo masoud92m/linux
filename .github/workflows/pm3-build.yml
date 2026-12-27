@@ -18,6 +18,10 @@ on:
         required: false
         type: string
 
+concurrency:
+  group: pm3-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -44,27 +48,11 @@ jobs:
             echo "should_run=false" >> "$GITHUB_OUTPUT"
           fi
 
-  test:
-    name: PM3 Unit & Compatibility Tests
+  build-linux:
+    name: Linux Static Build (${{ matrix.target }})
     needs: changes
     if: needs.changes.outputs.should_run == 'true'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: pm3
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: pm3
-      - name: Run test suite
-        run: cargo test --locked --all-targets
-
-  build:
-    name: Portable Build (${{ matrix.target }})
-    needs: test
-    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: pm3
@@ -72,36 +60,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 100% Static Zero-Dependency Linux x86_64 (musl)
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
+          - target: x86_64-unknown-linux-musl
             apt_pkgs: "musl-tools"
             linker_env: ""
-            run_smoke: true
-          # 100% Static Zero-Dependency Linux ARM64 (musl) - works on both public & private repos
-          - os: ubuntu-latest
-            target: aarch64-unknown-linux-musl
+            run_test: true
+          - target: aarch64-unknown-linux-musl
             apt_pkgs: "musl-tools gcc-aarch64-linux-gnu"
             linker_env: "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc"
-            run_smoke: false
-          # macOS Apple Silicon (M1/M2/M3/M4)
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            apt_pkgs: ""
-            linker_env: ""
-            run_smoke: true
-          # macOS Intel (x86_64)
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            apt_pkgs: ""
-            linker_env: ""
-            run_smoke: false
+            run_test: false
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install static musl / cross toolchain
-        if: matrix.apt_pkgs != ''
+      - name: Install static musl toolchain
         run: |
           sudo apt-get update
           sudo apt-get install -y ${{ matrix.apt_pkgs }}
@@ -114,35 +85,35 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: pm3
-          key: ${{ matrix.target }}
+          key: linux-${{ matrix.target }}
 
-      - name: Build optimized stripped binary
+      - name: Run unit & compatibility tests
+        if: matrix.run_test
+        run: cargo test --locked --all-targets
+
+      - name: Build 100% static musl binary
         run: |
           if [ -n "${{ matrix.linker_env }}" ]; then
             export ${{ matrix.linker_env }}
           fi
           cargo build --release --locked --target ${{ matrix.target }}
 
-      - name: Package portable archive & checksum
+      - name: Package portable Linux archive
         run: |
           mkdir -p dist
           cp "target/${{ matrix.target }}/release/pm3" dist/pm3
           chmod +x dist/pm3
           file dist/pm3
-          if [ "${{ matrix.run_smoke }}" = "true" ]; then
+          if [ "${{ matrix.run_test }}" = "true" ]; then
             ./dist/pm3 --version
           fi
           cp README.md LICENSE install.sh uninstall.sh dist/
           ARCHIVE="pm3-${{ matrix.target }}.tar.gz"
           tar -C dist -czf "$ARCHIVE" pm3 README.md LICENSE install.sh uninstall.sh
-          if command -v sha256sum >/dev/null 2>&1; then
-            sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
-          else
-            shasum -a 256 "$ARCHIVE" > "${ARCHIVE}.sha256"
-          fi
+          sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
           ls -lh "$ARCHIVE"
 
-      - name: Upload compiled binary artifact
+      - name: Upload Linux binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: pm3-${{ matrix.target }}
@@ -151,25 +122,25 @@ jobs:
             pm3/pm3-${{ matrix.target }}.tar.gz.sha256
           if-no-files-found: error
 
-  release:
-    name: Publish GitHub Release
-    needs: build
+  release-linux:
+    name: Publish Linux Release Immediately
+    needs: build-linux
     if: startsWith(github.ref, 'refs/tags/pm3-v') || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-latest
     steps:
-      - name: Download all platform artifacts
+      - name: Download Linux artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate combined SHA256SUMS.txt
+      - name: Generate SHA256SUMS-linux.txt
         run: |
           cd release-assets
-          cat *.sha256 > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          cat *.sha256 > SHA256SUMS-linux.txt
+          cat SHA256SUMS-linux.txt
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release (Linux static binaries)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
@@ -177,4 +148,57 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/*.tar.gz
-            release-assets/SHA256SUMS.txt
+            release-assets/SHA256SUMS-linux.txt
+
+  build-macos:
+    name: macOS Universal Build (ARM64 + Intel)
+    needs: changes
+    if: needs.changes.outputs.should_run == 'true'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: pm3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain & both macOS targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pm3
+          key: macos-universal
+
+      - name: Build both Apple Silicon & Intel binaries on single runner
+        run: |
+          for TARGET in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$TARGET"
+            rm -rf dist && mkdir -p dist
+            cp "target/${TARGET}/release/pm3" dist/pm3
+            chmod +x dist/pm3
+            cp README.md LICENSE install.sh uninstall.sh dist/
+            ARCHIVE="pm3-${TARGET}.tar.gz"
+            tar -C dist -czf "$ARCHIVE" pm3 README.md LICENSE install.sh uninstall.sh
+            shasum -a 256 "$ARCHIVE" > "${ARCHIVE}.sha256"
+          done
+          cat *.sha256 > SHA256SUMS-macos.txt
+
+      - name: Upload macOS binary artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pm3-macos-binaries
+          path: |
+            pm3/pm3-*-apple-darwin.tar.gz
+            pm3/SHA256SUMS-macos.txt
+          if-no-files-found: error
+
+      - name: Attach macOS binaries to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/pm3-v') || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          files: |
+            pm3/pm3-*-apple-darwin.tar.gz
+            pm3/SHA256SUMS-macos.txt
