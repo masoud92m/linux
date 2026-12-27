@@ -3,9 +3,6 @@ name: Build & Release PM3 (Rust)
 on:
   push:
     branches: [master, main]
-    paths:
-      - "pm3/**"
-      - ".github/workflows/pm3-build.yml"
     tags:
       - "pm3-v*"
       - "v*"
@@ -28,8 +25,29 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Check Trigger Scope
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.scope.outputs.should_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: scope
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]] || [[ "${{ github.event_name }}" != "push" ]]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qE '^(pm3/|\.github/workflows/pm3-build\.yml)'; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: PM3 Unit & Compatibility Tests
+    needs: changes
+    if: needs.changes.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
